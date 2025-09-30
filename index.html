@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Card Game</title>
+    <script type="application/json" id="design-json">
+{
+  "layout": {
+    "type": "grid",
+    "rows": 4,
+    "columns": 6,
+    "cardSize": "80px",
+    "spacing": "10px",
+    "alignment": "center"
+  },
+  "colors": {
+    "background": "teal",
+    "hiddenCardBackground": "yellow with checkered pattern",
+    "revealedCardBackground": "white",
+    "questionMark": "black",
+    "cherry": "red with green leaf"
+  },
+  "cardStyles": {
+    "shape": "square",
+    "corners": "rounded 10px",
+    "shadow": "soft drop shadow (0 2px 4px rgba(0,0,0,0.1))"
+  },
+  "backgroundElements": "soft clouds and stars (use placeholder images or gradients)",
+  "responsiveRules": [
+    {
+      "mediaQuery": "@media (max-width: 600px)",
+      "adjustments": {
+        "cardSize": "60px",
+        "spacing": "5px"
+      }
+    },
+    {
+      "mediaQuery": "@media (max-width: 400px)",
+      "adjustments": {
+        "cardSize": "50px",
+        "spacing": "3px",
+        "gridColumns": "repeat(3, auto)",
+        "note": "Stack to 3 columns for very small screens"
+      }
+    }
+  ]
+}
+    </script>
+    <style>
+        /* Simple styles to match the soft, playful look */
+        .topbar {
+            position: absolute;
+            top: 18px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            font-family: Arial, sans-serif;
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(4px);
+            border-radius: 12px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+        }
+        .badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 14px;
+            color: #2b2b2b;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+        }
+        .badge .label {
+            opacity: 0.7;
+            font-weight: 600;
+        }
+        .btn-primary {
+            padding: 10px 16px;
+            color: #1b3a3a;
+            border: 2px solid #1b3a3a;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform 0.08s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+        .btn-primary:hover { transform: translateY(-1px); }
+        .btn-primary:active { transform: translateY(0); }
+        .btn-primary {
+            background: linear-gradient(180deg, #ffffff 0%, #f0f7f7 100%);
+        }
+        /* Card polish for revealed state */
+        .revealed {
+            border: 2px solid #e6eef0;
+        }
+        @media (max-width: 520px) {
+            .topbar { gap: 10px; }
+            .badge, .btn-primary { padding: 8px 10px; font-size: 14px; }
+        }
+
+        /* Background polish and flower cursor */
+        body {
+            background: radial-gradient(1200px 800px at 20% 10%, #7fe6db 0%, rgba(64,224,208,0.6) 45%, rgba(64,224,208,0.3) 100%),
+                        linear-gradient(180deg, rgba(255,255,255,0.25), rgba(255,255,255,0) 30%);
+            background-attachment: fixed;
+            cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'> <g transform='translate(12,12)'> <circle r='3' fill='%23FFD166'/> <circle cx='0' cy='-8' r='4' fill='%23FF6B6B'/> <circle cx='7' cy='-3' r='4' fill='%235BC0EB'/> <circle cx='7' cy='5' r='4' fill='%2328C76F'/> <circle cx='0' cy='9' r='4' fill='%23FFC107'/> <circle cx='-7' cy='5' r='4' fill='%239C27B0'/> <circle cx='-7' cy='-3' r='4' fill='%23FF8A65'/> </g> </svg>") 12 12, auto;
+        }
+        #memory-grid > div, button { cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'> <g transform='translate(12,12)'> <circle r='3' fill='%23FFD166'/> <circle cx='0' cy='-8' r='4' fill='%23FF6B6B'/> <circle cx='7' cy='-3' r='4' fill='%235BC0EB'/> <circle cx='7' cy='5' r='4' fill='%2328C76F'/> <circle cx='0' cy='9' r='4' fill='%23FFC107'/> <circle cx='-7' cy='5' r='4' fill='%239C27B0'/> <circle cx='-7' cy='-3' r='4' fill='%23FF8A65'/> </g> </svg>") 12 12, pointer; }
+
+        /* UNO-style card header band using a CSS variable accent */
+        #memory-grid > div {
+            position: relative;
+            overflow: hidden;
+        }
+        #memory-grid > div::before {
+            content: '';
+            position: absolute;
+            left: -15%;
+            top: -35%;
+            width: 130%;
+            height: 70%;
+            background: linear-gradient(145deg, var(--card-accent, #ff6b6b), color-mix(in oklab, var(--card-accent, #ff6b6b) 60%, #ffffff));
+            border-bottom-left-radius: 60% 80%;
+            border-bottom-right-radius: 60% 80%;
+            transform: rotate(-4deg);
+            box-shadow: 0 6px 10px rgba(0,0,0,0.08) inset, 0 2px 6px rgba(0,0,0,0.08);
+            pointer-events: none;
+        }
+        /* subtle highlight ellipse like card shine */
+        #memory-grid > div::after {
+            content: '';
+            position: absolute;
+            right: -30%;
+            top: -30%;
+            width: 70%;
+            height: 70%;
+            background: radial-gradient(circle at 30% 70%, rgba(255,255,255,0.7), rgba(255,255,255,0) 60%);
+            transform: rotate(18deg);
+            pointer-events: none;
+        }
+        /* Hide decorative band when card is revealed (fruit side) */
+        #memory-grid > div.revealed::before,
+        #memory-grid > div.revealed::after { display: none; }
+    </style>
+</head>
+<body style="background-color: #40E0D0; background-image: url('clouds-stars-placeholder.png'); background-size: cover; background-position: center; margin: 0; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh;">
+    <div class="topbar">
+        <div class="glass badge" id="timer"><span>⏳</span><span class="label">Time</span><span id="timer-value">2:00</span></div>
+        <div class="glass badge" id="score"><span>⭐</span><span class="label">Score</span><span id="score-value">0</span></div>
+        <button id="restart" class="glass btn-primary">Restart</button>
+    </div>
+    <div id="memory-grid" style="display: grid; grid-template-columns: repeat(6, 80px); grid-gap: 10px; justify-content: center; margin: 20px auto; max-width: 540px;">
+        <!-- Initial cards set to hidden; JS will handle shuffling and assignment -->
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+        <div style="width: 80px; height: 80px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; background-color: #FFFF00; background-image: url('checkered-pattern-placeholder.png'); background-size: 20px; color: transparent; font-size: 50px; font-weight: bold;">.</div>
+    </div>
+    <script>
+        // Memory Card Game JavaScript
+        // Author: Grok (as a JavaScript game developer)
+        // This script makes a 4x6 memory card grid functional as a matching pairs game.
+        // Assumptions:
+        // - The grid container has an ID of "memory-grid".
+        // - Each card is a direct child <div> of the grid.
+        // - Cards start with inline styles as provided, but this script resets them to hidden state.
+        // - Uses fruit emojis for revealed states (different fruits for different pairs).
+        // - Animation: Simple rotateY flip effect with content change midway.
+        // - No external dependencies; pure JavaScript.
+
+        // Array of unique fruit emojis (12 unique for 12 pairs)
+        const fruits = ['🍎', '🍏', '🍐', '🍊', '🍋', '🍌', '🍉', '🍇', '🍓', '🍈', '🍒', '🍑'];
+
+        // Game variables
+        let firstCard = null;
+        let secondCard = null;
+        let lockBoard = false;
+        let matches = 0;
+        let score = 0;
+        let timerInterval = null;
+        let timeRemaining = 120; // seconds
+
+        // Function to shuffle an array (Fisher-Yates shuffle)
+        function shuffle(array) {
+          for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+          }
+          return array;
+        }
+
+        // Function to flip a card (with animation)
+        // reveal: true to show fruit, false to hide
+        function flip(card, reveal) {
+          // Set transition for smooth animation
+          card.style.transition = 'transform 0.6s';
+          // Rotate to 90deg (halfway, to hide content change)
+          card.style.transform = 'rotateY(90deg)';
+          
+          // After half the animation, change content and complete flip
+          setTimeout(() => {
+            if (reveal) {
+              // Revealed state: white background, no pattern, show fruit emoji
+              card.innerHTML = `<span style="font-size: 50px;">${card.dataset.fruit}</span>`;
+              card.style.backgroundColor = '#FFFFFF';
+              card.style.backgroundImage = 'none';
+              card.style.color = 'initial';
+              card.classList.add('revealed');
+            } else {
+              // Hidden state: yellow background with checkered pattern, no symbol
+              card.innerHTML = `<span style="font-size: 50px; color: transparent;">.</span>`;
+              card.style.backgroundColor = '#FFFF00';
+              card.style.backgroundImage = `url('checkered-pattern-placeholder.png')`;
+              card.style.backgroundSize = '20px';
+              card.classList.remove('revealed');
+            }
+            // Complete the flip back to 0deg
+            card.style.transform = 'rotateY(0deg)';
+          }, 300); // Half of 0.6s transition
+        }
+
+        // Function to check if two flipped cards match
+        function checkMatch() {
+          if (firstCard.dataset.fruit === secondCard.dataset.fruit) {
+            // Match: keep revealed, mark as matched, increment matches
+            firstCard.classList.add('matched');
+            secondCard.classList.add('matched');
+            // Remove event listeners to disable further clicks
+            firstCard.removeEventListener('click', handleCardClick);
+            secondCard.removeEventListener('click', handleCardClick);
+            matches++;
+            score += 10; // award points per correct match
+            updateHUD();
+            // Check for win
+            if (matches === 12) {
+              clearInterval(timerInterval);
+              endGame(true);
+            }
+            resetBoard();
+          } else {
+            // No match: flip back after delay
+            setTimeout(() => {
+              flip(firstCard, false);
+              flip(secondCard, false);
+              resetBoard();
+            }, 1000);
+          }
+        }
+
+        // Function to reset the board after a turn
+        function resetBoard() {
+          firstCard = null;
+          secondCard = null;
+          lockBoard = false;
+        }
+
+        // Function to handle card click
+        function handleCardClick(event) {
+          const card = event.currentTarget;
+          // Ignore if board locked, already matched, or same card
+          if (lockBoard || card.classList.contains('matched') || card === firstCard) return;
+          
+          // Flip to reveal
+          flip(card, true);
+          
+          if (!firstCard) {
+            // First card flipped
+            firstCard = card;
+            return;
+          }
+          
+          // Second card flipped
+          secondCard = card;
+          lockBoard = true;
+          checkMatch();
+        }
+
+        // HUD helpers
+        function formatTime(totalSeconds) {
+          const minutes = Math.floor(totalSeconds / 60);
+          const seconds = totalSeconds % 60;
+          return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        function updateHUD() {
+          const timerValue = document.getElementById('timer-value');
+          const scoreValue = document.getElementById('score-value');
+          if (timerValue) timerValue.textContent = `${formatTime(timeRemaining)}`;
+          if (scoreValue) scoreValue.textContent = `${score}`;
+        }
+
+        function startTimer() {
+          clearInterval(timerInterval);
+          timerInterval = setInterval(() => {
+            if (timeRemaining <= 0) {
+              clearInterval(timerInterval);
+              endGame(false);
+              return;
+            }
+            timeRemaining--;
+            updateHUD();
+          }, 1000);
+        }
+
+        function endGame(won) {
+          // Disable further clicks
+          const cards = document.querySelectorAll('#memory-grid > div');
+          cards.forEach(card => card.removeEventListener('click', handleCardClick));
+          lockBoard = true;
+          setTimeout(() => {
+            alert(won ? `You Win!\nScore: ${score}` : `Time's up!\nScore: ${score}`);
+          }, 200);
+        }
+
+        // Function to reset/start the game
+        function resetGame() {
+          // Create deck: duplicate fruits and shuffle
+          const deck = shuffle([...fruits, ...fruits]);
+          
+          // Get all cards
+          const cards = document.querySelectorAll('#memory-grid > div');
+          
+          matches = 0;
+          score = 0;
+          firstCard = null;
+          secondCard = null;
+          lockBoard = false;
+          timeRemaining = 120;
+          clearInterval(timerInterval);
+          
+          // Accent palette to mimic UNO-like variety
+          const accents = ['#FF3B30', '#FF9500', '#FFCC00', '#34C759', '#007AFF', '#AF52DE'];
+
+          cards.forEach((card, index) => {
+            // Reset styles and content to hidden (no question mark)
+            card.innerHTML = `<span style="font-size: 50px; color: transparent;">.</span>`;
+            card.style.backgroundColor = '#FFFF00';
+            card.style.backgroundImage = `url('checkered-pattern-placeholder.png')`;
+            card.style.backgroundSize = '20px';
+            card.style.transform = ''; // Reset any transform
+            card.classList.remove('matched');
+            card.classList.remove('revealed');
+            
+            // Assign fruit from deck
+            card.dataset.fruit = deck[index];
+            // Assign UNO-like accent color per card
+            const accent = accents[index % accents.length];
+            card.style.setProperty('--card-accent', accent);
+            
+            // Add or re-add click listener
+            card.removeEventListener('click', handleCardClick); // Prevent duplicates
+            card.addEventListener('click', handleCardClick);
+          });
+
+          updateHUD();
+          startTimer();
+        }
+
+        // Initialize the game on load and wire restart button
+        document.addEventListener('DOMContentLoaded', () => {
+          const restartBtn = document.getElementById('restart');
+          if (restartBtn) restartBtn.addEventListener('click', () => resetGame());
+          resetGame();
+        });
+    </script>
+</body>
+</html>
